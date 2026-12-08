@@ -1,14 +1,26 @@
 # --- Proteção VibeCast Studio ---
 
-# Impede que nomes de classes de dados (importantes para salvar rádios) sejam renomeados
--keepclassmembers class com.nandohypesoft.vibecast.data.** { *; }
--keepattributes RuntimeVisibleAnnotations, AnnotationDefault
+# Impede que classes de dados e seus membros sejam renomeados/ofuscados
+-keep class com.nandohypesoft.vibecast.data.** { *; }
+-keepattributes RuntimeVisibleAnnotations, AnnotationDefault, Signature, EnclosingMethod
 
 # Proteção para Kotlin Serialization
 -keepattributes *Annotation*, EnclosingMethod, Signature
+-keep class * implements kotlinx.serialization.KSerializer { *; }
 -keepclassmembers class ** {
     @kotlinx.serialization.Serializable *;
 }
+-keepnames @kotlinx.serialization.Serializable class *
+-keepclassmembers @kotlinx.serialization.Serializable class * {
+    *** Companion;
+    *** serializer(...);
+}
+
+# Proteção crítica para WorkManager e Room Database (evita crash no startup)
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keepclassmembers class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.sqlite.db.** { *; }
 
 # Proteção para FFmpegKit (não pode ofuscar chamadas nativas JNI)
 -keep class com.arthenica.ffmpegkit.** { *; }
