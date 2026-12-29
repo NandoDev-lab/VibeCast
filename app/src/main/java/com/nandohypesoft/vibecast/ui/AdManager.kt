@@ -21,9 +21,34 @@ object AdManager {
     private const val TAG = "AdManager"
     private var isLoading = false
     
-    // IDs Reais do VibeCast
-    private const val INTERSTITIAL_ID = "ca-app-pub-7917358217182228/6519495287"
-    const val BANNER_ID = "ca-app-pub-7917358217182228/8793603169"
+    // Novos IDs Reais do VibeCast (Teste de Lances a cada 30 dias)
+    private const val INTERSTITIAL_ID_1 = "ca-app-pub-7917358217182228/2413898854"
+    private const val INTERSTITIAL_ID_2 = "ca-app-pub-7917358217182228/3156134883"
+    const val BANNER_ID = "ca-app-pub-7917358217182228/3386921059"
+
+    private const val PREF_NAME = "vibecast_ad_prefs"
+    private const val KEY_CYCLE_START_TIME = "interstitial_cycle_start_time"
+    private const val THIRTY_DAYS_MILLIS = 30L * 24L * 60L * 60L * 1000L
+
+    private fun getActiveInterstitialId(context: Context): String {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        var startTime = prefs.getLong(KEY_CYCLE_START_TIME, 0L)
+
+        val currentTime = System.currentTimeMillis()
+        if (startTime == 0L) {
+            startTime = currentTime
+            prefs.edit().putLong(KEY_CYCLE_START_TIME, startTime).apply()
+            Log.d(TAG, "Initialized 30-day interstitial cycle start time: $startTime")
+        }
+
+        val elapsedMillis = currentTime - startTime
+        val cycleIndex = (elapsedMillis / THIRTY_DAYS_MILLIS).toInt()
+        val useFirst = (cycleIndex % 2 == 0)
+
+        val activeId = if (useFirst) INTERSTITIAL_ID_1 else INTERSTITIAL_ID_2
+        Log.d(TAG, "30-day cycle index: $cycleIndex, Using Interstitial ID: ${if (useFirst) "1 (2413898854)" else "2 (3156134883)"}")
+        return activeId
+    }
 
     fun loadInterstitial(context: Context) {
         if (isLoading || (interstitialAd != null)) {
@@ -31,11 +56,13 @@ object AdManager {
             return
         }
         
-        Log.d(TAG, "Loading new interstitial ad...")
+        val currentInterstitialId = getActiveInterstitialId(context)
+
+        Log.d(TAG, "Loading interstitial ad from ID: $currentInterstitialId")
         isLoading = true
         isAdReady = false
         val adRequest = AdRequest.Builder().build()
-        InterstitialAd.load(context, INTERSTITIAL_ID, adRequest, object : InterstitialAdLoadCallback() {
+        InterstitialAd.load(context, currentInterstitialId, adRequest, object : InterstitialAdLoadCallback() {
             override fun onAdFailedToLoad(adError: LoadAdError) {
                 Log.d(TAG, "Ad failed to load: ${adError.message}")
                 interstitialAd = null

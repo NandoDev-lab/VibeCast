@@ -25,7 +25,7 @@
         <!-- ID Real do VibeCast Studio AdMob -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-7917358217182228~8647573907"/>
+            android:value="ca-app-pub-7917358217182228~2016717802"/>
 
         <service
             android:name=".streaming.StreamingService"
