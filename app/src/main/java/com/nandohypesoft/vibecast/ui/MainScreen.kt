@@ -88,10 +88,6 @@ fun MainScreen(
     val echoLevel by viewModel.echoLevel.collectAsState()
     val boostEnabled by viewModel.boostEnabled.collectAsState()
     val gateEnabled by viewModel.gateEnabled.collectAsState()
-    val eqEnabled by viewModel.eqEnabled.collectAsState()
-    val bassGain by viewModel.bassGain.collectAsState()
-    val midGain by viewModel.midGain.collectAsState()
-    val trebleGain by viewModel.trebleGain.collectAsState()
     val autoDjEnabled by viewModel.autoDjEnabled.collectAsState()
     val currentSongTitle by viewModel.currentSongTitle.collectAsState()
     val isMusicPlaying by viewModel.isMusicPlaying.collectAsState()
@@ -327,42 +323,6 @@ fun MainScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E))
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Equalizer, contentDescription = null, tint = if (eqEnabled) MaterialTheme.colorScheme.primary else Color.Gray)
-                            Spacer(Modifier.width(8.dp))
-                            Text("EQUALIZADOR GRÁFICO", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Switch(checked = eqEnabled, onCheckedChange = { viewModel.toggleEq() })
-                    }
-
-                    if (eqEnabled) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("GRAVES", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(70.dp))
-                            Slider(value = bassGain, onValueChange = { viewModel.setBassGain(it) }, valueRange = 0.5f..2f, modifier = Modifier.weight(1f))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("MÉDIOS", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(70.dp))
-                            Slider(value = midGain, onValueChange = { viewModel.setMidGain(it) }, valueRange = 0.5f..2f, modifier = Modifier.weight(1f))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("AGUDOS", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(70.dp))
-                            Slider(value = trebleGain, onValueChange = { viewModel.setTrebleGain(it) }, valueRange = 0.5f..2f, modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
 
             if (!isBannersBlocked) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -979,11 +939,6 @@ fun WhatsNewDialog(onDismiss: (Boolean) -> Unit) {
                 )
 
                 WhatsNewItem(
-                    title = "🎛️ Equalizador Gráfico",
-                    description = "Ajuste fino de Graves, Médios e Agudos para uma qualidade de som profissional."
-                )
-
-                WhatsNewItem(
                     title = "📻 Auto-DJ & Vinhetas Automáticas",
                     description = "Disparo inteligente de vinhetas aleatórias e avanço automático na programação."
                 )
@@ -1052,7 +1007,9 @@ fun AutoDjFullscreenScreen(
     isBannersBlocked: Boolean,
     paddingValues: PaddingValues
 ) {
-    val testBannerId = "ca-app-pub-3940256099942544/6300978111"
+    val realBanner1 = AdManager.BANNER_ID
+    val realBanner2 = "ca-app-pub-7917358217182228/2413898854"
+    val realBanner3 = "ca-app-pub-7917358217182228/3156134883"
 
     Column(
         modifier = Modifier
@@ -1069,8 +1026,8 @@ fun AutoDjFullscreenScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                AdBanner(testBannerId)
-                AdBanner(testBannerId)
+                AdBanner(realBanner1)
+                AdBanner(realBanner2)
             }
         }
 
@@ -1122,9 +1079,9 @@ fun AutoDjFullscreenScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                AdBanner(testBannerId)
-                AdBanner(testBannerId)
-                AdBanner(testBannerId)
+                AdBanner(realBanner3)
+                AdBanner(realBanner1)
+                AdBanner(realBanner2)
             }
         }
     }

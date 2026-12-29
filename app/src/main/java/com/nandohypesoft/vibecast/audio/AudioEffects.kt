@@ -15,15 +15,6 @@ class AudioEffects {
     var gateEnabled = false
     var gateThreshold = 500
 
-    // Equalizador 3 Bandas (Bass, Mid, Treble)
-    var eqEnabled = false
-    var bassGain = 1.0f   // 0.5f até 2.0f
-    var midGain = 1.0f    // 0.5f até 2.0f
-    var trebleGain = 1.0f // 0.5f até 2.0f
-
-    private var lowVal = 0f
-    private var highVal = 0f
-
     fun process(buffer: ShortArray, length: Int) {
         for (i in 0 until length) {
             var sample = buffer[i].toFloat()
@@ -34,19 +25,6 @@ class AudioEffects {
 
             if (boostEnabled) {
                 sample *= boostLevel
-            }
-
-            // Equalizador Simples (Baixos, Médios, Agudos)
-            if (eqEnabled) {
-                // Filtro passa-baixo simples para graves
-                lowVal = lowVal + 0.1f * (sample - lowVal)
-                // Filtro passa-alta simples para agudos
-                val high = sample - lowVal
-                highVal = highVal + 0.3f * (high - highVal)
-                // Médios é o restante
-                val mid = sample - lowVal - highVal
-
-                sample = (lowVal * bassGain) + (mid * midGain) + (highVal * trebleGain)
             }
 
             var intSample = sample.toInt().coerceIn(-32768, 32767)

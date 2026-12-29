@@ -77,6 +77,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _adFreeExpiration = repository.adFreeExpirationFlow
     private val _lastInterstitialTime = repository.lastInterstitialTimeFlow
     private val _isAdmin = repository.isAdminFlow
+    
+    val mission0Completion = repository.getMissionCompletionFlow(0).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+    val mission1Completion = repository.getMissionCompletionFlow(1).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+    val mission2Completion = repository.getMissionCompletionFlow(2).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+    val mission3Completion = repository.getMissionCompletionFlow(3).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
     val deviceId = repository.deviceIdFlow.stateIn(viewModelScope, SharingStarted.Eagerly, "...")
 
     val isAdmin = _isAdmin.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -142,15 +147,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _gateEnabled = MutableStateFlow(false)
     val gateEnabled: StateFlow<Boolean> = _gateEnabled
 
-    private val _eqEnabled = MutableStateFlow(false)
-    val eqEnabled: StateFlow<Boolean> = _eqEnabled
-    private val _bassGain = MutableStateFlow(1.0f)
-    val bassGain: StateFlow<Float> = _bassGain
-    private val _midGain = MutableStateFlow(1.0f)
-    val midGain: StateFlow<Float> = _midGain
-    private val _trebleGain = MutableStateFlow(1.0f)
-    val trebleGain: StateFlow<Float> = _trebleGain
-
     private val _autoDjEnabled = MutableStateFlow(false)
     val autoDjEnabled: StateFlow<Boolean> = _autoDjEnabled
 
@@ -181,6 +177,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val lastSeen = repository.lastSeenWhatsNewVersionFlow.first()
             if (lastSeen < currentVersionCode) {
                 _showWhatsNewDialog.value = true
+            }
+        }
+
+        viewModelScope.launch {
+            val lastTime = repository.lastInterstitialTimeFlow.first()
+            if (lastTime == 0L) {
+                repository.setLastInterstitialTime(System.currentTimeMillis())
             }
         }
 
@@ -350,6 +353,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     jingleStoreHead = (jingleStoreHead + 1) % 8192
                     mixedBuffer[i] = (micSample + musSample + jinSample).coerceIn(-32768f, 32767f).toInt().toShort()
                 }
+
+                // Aplica efeitos e equalizador de 3 bandas no Master Mix (Mic + Música + Vinhetas)
+                audioEffects.process(mixedBuffer, actualRead)
 
                 if (isStreaming.value) {
                     streamManager.writeAudio(mixedBuffer, actualRead)
@@ -560,28 +566,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         audioEffects.gateEnabled = _gateEnabled.value
     }
 
-    fun toggleEq() {
-        _eqEnabled.value = !_eqEnabled.value
-        audioEffects.eqEnabled = _eqEnabled.value
-    }
-
     fun toggleAutoDj() {
         _autoDjEnabled.value = !_autoDjEnabled.value
-    }
-
-    fun setBassGain(gain: Float) {
-        _bassGain.value = gain
-        audioEffects.bassGain = gain
-    }
-
-    fun setMidGain(gain: Float) {
-        _midGain.value = gain
-        audioEffects.midGain = gain
-    }
-
-    fun setTrebleGain(gain: Float) {
-        _trebleGain.value = gain
-        audioEffects.trebleGain = gain
     }
 
     fun login(password: String): Boolean {
@@ -601,13 +587,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addAdFreeTime(hours: Int) {
+    fun addAdFreeMinutes(minutes: Int) {
         viewModelScope.launch {
             val currentExp = repository.adFreeExpirationFlow.first()
             val startTime = if (currentExp > System.currentTimeMillis()) currentExp else System.currentTimeMillis()
-            val newExp = startTime + (hours * 60 * 60 * 1000L)
+            val newExp = startTime + (minutes * 60 * 1000L)
             repository.setAdFreeExpiration(newExp)
             repository.setLastInterstitialTime(System.currentTimeMillis())
+        }
+    }
+
+    fun addAdFreeTime(hours: Int) {
+        addAdFreeMinutes(hours * 60)
+    }
+
+    fun completeMission(index: Int, rewardMinutes: Int) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            repository.setMissionCompletionTime(index, now)
+            addAdFreeMinutes(rewardMinutes)
         }
     }
 

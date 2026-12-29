@@ -3,7 +3,6 @@ package com.nandohypesoft.vibecast.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
@@ -18,22 +17,53 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 @Composable
 fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
+    var selectedMissionIndex by remember { mutableIntStateOf(-1) }
     var selectedMissionAds by remember { mutableIntStateOf(0) }
     var adsWatched by remember { mutableIntStateOf(0) }
-    var rewardHours by remember { mutableIntStateOf(0) }
+    var rewardMinutes by remember { mutableIntStateOf(0) }
+
     val context = androidx.compose.ui.platform.LocalContext.current
     val isAdReady = AdManager.isAdReady
     val deviceId by viewModel.deviceId.collectAsState()
     val isAdmin by viewModel.isAdmin.collectAsState()
 
+    val m0 by viewModel.mission0Completion.collectAsState()
+    val m1 by viewModel.mission1Completion.collectAsState()
+    val m2 by viewModel.mission2Completion.collectAsState()
+    val m3 by viewModel.mission3Completion.collectAsState()
+
+    val todayStart = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    val isDone0 = m0 >= todayStart
+    val isDone1 = m1 >= todayStart
+    val isDone2 = m2 >= todayStart
+    val isDone3 = m3 >= todayStart
+
+    val completedList = listOf(isDone0, isDone1, isDone2, isDone3)
+    val highestCompleted = completedList.lastIndexOf(true)
+
+    fun isEnabled(index: Int): Boolean {
+        if (completedList[index]) return false // Já feita hoje
+        if (highestCompleted == -1) return true // Nenhuma feita hoje, todas liberadas
+        val target = highestCompleted - 1
+        return index == target && !completedList[target]
+    }
+
     // Tenta carregar o anúncio e monitora falhas
     LaunchedEffect(isAdReady, isAdmin) {
         if (!isAdReady && !isAdmin) {
             AdManager.loadInterstitial(context)
-            // Tenta novamente a cada 5 segundos se não carregar
             while (!AdManager.isAdReady) {
                 delay(5000)
                 AdManager.loadInterstitial(context)
@@ -50,7 +80,6 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
         verticalArrangement = Arrangement.Center
     ) {
         if (isAdmin) {
-            // Mensagem para Parceiros (Whitelisted)
             Icon(
                 imageVector = Icons.Default.Lock,
                 contentDescription = null,
@@ -87,36 +116,75 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
                 color = Color.White
             )
             Text(
-                text = "Assista aos anúncios agora e transmita sem interrupções depois!",
-                fontSize = 14.sp,
+                text = "Complete as missões para acumular tempo livre (reseta após 00:00).",
+                fontSize = 13.sp,
                 color = Color.Gray,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(vertical = 8.dp)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            MissionCard("LOCUÇÃO RÁPIDA", "1 Anúncio", "1 Hora livre", Color(0xFF4CAF50)) {
+            // Missão 0: Locução Rápida (1 Ad = 30 min)
+            MissionCard(
+                title = "LOCUÇÃO RÁPIDA",
+                ads = "1 Anúncio",
+                reward = "30 min livre",
+                color = Color(0xFF4CAF50),
+                enabled = isEnabled(0)
+            ) {
+                selectedMissionIndex = 0
                 selectedMissionAds = 1
-                rewardHours = 1
+                rewardMinutes = 30
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            MissionCard("TURNO DE TRABALHO", "5 Anúncios", "8 Horas livre", Color(0xFF2196F3)) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Missão 1: Podcast Rápido (5 Ads = 3 horas)
+            MissionCard(
+                title = "PODCAST RÁPIDO",
+                ads = "5 Anúncios",
+                reward = "3 horas livre",
+                color = Color(0xFF2196F3),
+                enabled = isEnabled(1)
+            ) {
+                selectedMissionIndex = 1
                 selectedMissionAds = 5
-                rewardHours = 8
+                rewardMinutes = 180
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            MissionCard("ESTÚDIO 24H", "10 Anúncios", "24 Horas livre", Color(0xFFE91E63)) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Missão 2: Turno de Trabalho (10 Ads = 8 horas)
+            MissionCard(
+                title = "TURNO DE TRABALHO",
+                ads = "10 Anúncios",
+                reward = "8 horas livre",
+                color = Color(0xFFFF9800),
+                enabled = isEnabled(2)
+            ) {
+                selectedMissionIndex = 2
                 selectedMissionAds = 10
-                rewardHours = 24
+                rewardMinutes = 480
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Missão 3: Rádio Fulltime (12 Ads = 24 horas)
+            MissionCard(
+                title = "RÁDIO FULLTIME",
+                ads = "12 Anúncios",
+                reward = "24 horas livre",
+                color = Color(0xFFE91E63),
+                enabled = isEnabled(3)
+            ) {
+                selectedMissionIndex = 3
+                selectedMissionAds = 12
+                rewardMinutes = 1440
             }
             
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             TextButton(onClick = onComplete) {
                 Text("Continuar com interrupções (a cada 60 min)", color = Color.Gray, fontSize = 12.sp)
             }
         } else {
-            // Tela de Progresso da Missão
             Text(
                 text = "Progresso da Missão",
                 fontSize = 22.sp,
@@ -139,13 +207,7 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            val buttonText = when {
-                !isAdReady -> "CARREGANDO ANÚNCIO..."
-                selectedMissionAds == 1 -> "Assistir para ganhar 1 hora de programação"
-                selectedMissionAds == 5 -> "Assistir para ganhar 8 horas sem interrupção"
-                selectedMissionAds == 10 -> "Assistir para ganhar 24 horas sem interrupção"
-                else -> "ASSISTIR PRÓXIMO ANÚNCIO"
-            }
+            val buttonText = if (!isAdReady) "CARREGANDO ANÚNCIO..." else "ASSISTIR PRÓXIMO ANÚNCIO (${adsWatched + 1}/$selectedMissionAds)"
 
             Button(
                 onClick = {
@@ -154,7 +216,7 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
                         AdManager.showInterstitial(activity) {
                             adsWatched++
                             if (adsWatched >= selectedMissionAds) {
-                                viewModel.addAdFreeTime(rewardHours)
+                                viewModel.completeMission(selectedMissionIndex, rewardMinutes)
                                 onComplete()
                             }
                         }
@@ -173,7 +235,7 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
                 )
             }
             
-            TextButton(onClick = { selectedMissionAds = 0; adsWatched = 0 }) {
+            TextButton(onClick = { selectedMissionAds = 0; adsWatched = 0; selectedMissionIndex = -1 }) {
                 Text("Cancelar Missão", color = Color.Red.copy(alpha = 0.7f))
             }
         }
@@ -181,69 +243,56 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
         
         Text(
-            text = "Privacidade: Este ID é anônimo e usado apenas para liberação de acesso remoto. Para excluir seu registro, entre em contato através do compartilhamento abaixo.",
+            text = "Privacidade: Este ID é anônimo e usado apenas para liberação de acesso remoto.",
             fontSize = 9.sp,
             color = Color.Gray,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 32.dp)
         )
-
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Card(
-            onClick = {
-                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, "Olá, meu ID VibeCast é: $deviceId. Gostaria de solicitar acesso Pro.")
-                }
-                context.startActivity(android.content.Intent.createChooser(intent, "Enviar ID via"))
-            },
-            colors = CardDefaults.cardColors(containerColor = Color.DarkGray.copy(alpha = 0.5f))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "ID: $deviceId",
-                    fontSize = 10.sp,
-                    color = Color.LightGray,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Default.Share, 
-                    contentDescription = null, 
-                    modifier = Modifier.size(14.dp), 
-                    tint = Color.Yellow
-                )
-            }
-        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MissionCard(title: String, ads: String, reward: String, color: Color, onClick: () -> Unit) {
+fun MissionCard(title: String, ads: String, reward: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
     Card(
-        onClick = onClick,
+        onClick = if (enabled) onClick else { {} },
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E))
+        colors = CardDefaults.cardColors(
+            containerColor = if (enabled) Color(0xFF1E1E1E) else Color(0xFF1E1E1E).copy(alpha = 0.4f)
+        )
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(48.dp).background(color.copy(alpha = 0.2f), MaterialTheme.shapes.small),
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(
+                        if (enabled) color.copy(alpha = 0.2f) else Color.Gray.copy(alpha = 0.1f),
+                        MaterialTheme.shapes.small
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Assignment, contentDescription = null, tint = color)
+                Icon(
+                    imageVector = if (enabled) Icons.Default.Assignment else Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = if (enabled) color else Color.Gray
+                )
             }
             Spacer(modifier = Modifier.width(16.dp))
             Column {
-                Text(text = title, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(text = "$ads = $reward", fontSize = 12.sp, color = color)
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) Color.White else Color.Gray
+                )
+                Text(
+                    text = if (enabled) "$ads = $reward" else "Concluído ou bloqueado para hoje",
+                    fontSize = 12.sp,
+                    color = if (enabled) color else Color.Gray.copy(alpha = 0.7f)
+                )
             }
         }
     }

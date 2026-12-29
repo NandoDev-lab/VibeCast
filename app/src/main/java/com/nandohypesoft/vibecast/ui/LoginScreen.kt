@@ -70,7 +70,7 @@ fun LoginScreen(viewModel: MainViewModel, onLoginSuccess: () -> Unit) {
 
         Spacer(modifier = Modifier.height(24.dp))
         
-        Divider(color = Color.DarkGray, thickness = 1.dp)
+        HorizontalDivider(color = Color.DarkGray, thickness = 1.dp)
         
         Spacer(modifier = Modifier.height(24.dp))
 

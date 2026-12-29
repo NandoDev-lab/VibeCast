@@ -26,6 +26,10 @@ class SettingsRepository(private val context: Context) {
         val IS_ADMIN = booleanPreferencesKey("is_admin_access")
         val DEVICE_ID = stringPreferencesKey("device_unique_id")
         val LAST_SEEN_WHATS_NEW_VERSION = intPreferencesKey("last_seen_whats_new_version")
+        val MISSION_COMPLETION_0 = longPreferencesKey("mission_completion_0")
+        val MISSION_COMPLETION_1 = longPreferencesKey("mission_completion_1")
+        val MISSION_COMPLETION_2 = longPreferencesKey("mission_completion_2")
+        val MISSION_COMPLETION_3 = longPreferencesKey("mission_completion_3")
     }
 
     val deviceIdFlow: Flow<String> = context.dataStore.data.map { preferences ->
@@ -75,6 +79,28 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[Keys.IS_ADMIN] = isAdmin
         }
+    }
+
+    fun getMissionCompletionFlow(index: Int): Flow<Long> {
+        val key = when (index) {
+            0 -> Keys.MISSION_COMPLETION_0
+            1 -> Keys.MISSION_COMPLETION_1
+            2 -> Keys.MISSION_COMPLETION_2
+            3 -> Keys.MISSION_COMPLETION_3
+            else -> return kotlinx.coroutines.flow.flowOf(0L)
+        }
+        return context.dataStore.data.map { prefs -> prefs[key] ?: 0L }
+    }
+
+    suspend fun setMissionCompletionTime(index: Int, time: Long) {
+        val key = when (index) {
+            0 -> Keys.MISSION_COMPLETION_0
+            1 -> Keys.MISSION_COMPLETION_1
+            2 -> Keys.MISSION_COMPLETION_2
+            3 -> Keys.MISSION_COMPLETION_3
+            else -> return
+        }
+        context.dataStore.edit { prefs -> prefs[key] = time }
     }
 
     val lastSeenWhatsNewVersionFlow: Flow<Int> = context.dataStore.data.map { preferences ->
