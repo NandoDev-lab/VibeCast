@@ -42,12 +42,15 @@ fun MainScreen(
     onNavigateToLogin: () -> Unit
 ) {
     val isStreaming by viewModel.isStreaming.collectAsState()
+    val isRecording by viewModel.isRecording.collectAsState()
+    val recordingFileName by viewModel.recordingFileName.collectAsState()
     val isAdFree by viewModel.isAdFree.collectAsState()
     val isBannersBlocked by viewModel.isBannersBlocked.collectAsState()
     val isInterstitialsBlocked by viewModel.isInterstitialsBlocked.collectAsState()
     val adFreeRemaining by viewModel.adFreeTimeRemaining.collectAsState()
     val shouldShowAd by viewModel.shouldShowInterstitial.collectAsState()
     val status by viewModel.status.collectAsState()
+    val showWhatsNew by viewModel.showWhatsNewDialog.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     val isAdReady = AdManager.isAdReady
 
@@ -59,6 +62,10 @@ fun MainScreen(
     }
 
     // Lógica para exibir anúncio intersticial a cada 60 min se não estiver bloqueado
+    if (showWhatsNew) {
+        WhatsNewDialog(onDismiss = { dontShowAgain -> viewModel.dismissWhatsNew(dontShowAgain) })
+    }
+
     if (shouldShowAd && !isInterstitialsBlocked) {
         LaunchedEffect(Unit) {
             val activity = context as? android.app.Activity
@@ -81,6 +88,11 @@ fun MainScreen(
     val echoLevel by viewModel.echoLevel.collectAsState()
     val boostEnabled by viewModel.boostEnabled.collectAsState()
     val gateEnabled by viewModel.gateEnabled.collectAsState()
+    val eqEnabled by viewModel.eqEnabled.collectAsState()
+    val bassGain by viewModel.bassGain.collectAsState()
+    val midGain by viewModel.midGain.collectAsState()
+    val trebleGain by viewModel.trebleGain.collectAsState()
+    val autoDjEnabled by viewModel.autoDjEnabled.collectAsState()
     val currentSongTitle by viewModel.currentSongTitle.collectAsState()
     val isMusicPlaying by viewModel.isMusicPlaying.collectAsState()
     val playlist by viewModel.playlist.collectAsState()
@@ -195,15 +207,39 @@ fun MainScreen(
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .background(Color(0xFF121212))
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        val shouldShowAutoDjFullscreen = autoDjEnabled && isMusicPlaying
+        if (shouldShowAutoDjFullscreen) {
+            AutoDjFullscreenScreen(
+                viewModel = viewModel,
+                currentSongTitle = currentSongTitle,
+                isPlaying = isMusicPlaying,
+                playlist = playlist,
+                musicPosition = musicPosition,
+                musicDuration = musicDuration,
+                showTimeRemaining = showTimeRemaining,
+                onAddTrackAt = { index: Int ->
+                    activeSlotIndex = index
+                    launcher.launch(arrayOf("audio/*"))
+                },
+                onRemoveTrackAt = { index: Int -> viewModel.removeTrackAt(index) },
+                onTogglePlay = { viewModel.toggleMusic() },
+                onNext = { viewModel.nextSong() },
+                onPrevious = { viewModel.previousSong() },
+                onClear = { viewModel.clearPlaylist() },
+                onDisableAutoDj = { viewModel.toggleAutoDj() },
+                isBannersBlocked = isBannersBlocked,
+                paddingValues = padding
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .background(Color(0xFF121212))
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -290,6 +326,44 @@ fun MainScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E))
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Equalizer, contentDescription = null, tint = if (eqEnabled) MaterialTheme.colorScheme.primary else Color.Gray)
+                            Spacer(Modifier.width(8.dp))
+                            Text("EQUALIZADOR GRÁFICO", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Switch(checked = eqEnabled, onCheckedChange = { viewModel.toggleEq() })
+                    }
+
+                    if (eqEnabled) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("GRAVES", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(70.dp))
+                            Slider(value = bassGain, onValueChange = { viewModel.setBassGain(it) }, valueRange = 0.5f..2f, modifier = Modifier.weight(1f))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("MÉDIOS", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(70.dp))
+                            Slider(value = midGain, onValueChange = { viewModel.setMidGain(it) }, valueRange = 0.5f..2f, modifier = Modifier.weight(1f))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("AGUDOS", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(70.dp))
+                            Slider(value = trebleGain, onValueChange = { viewModel.setTrebleGain(it) }, valueRange = 0.5f..2f, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
             if (!isBannersBlocked) {
                 Spacer(modifier = Modifier.height(16.dp))
                 AdBanner(AdManager.BANNER_ID)
@@ -299,6 +373,9 @@ fun MainScreen(
 
             StreamingControls(isStreaming, status, countdown) { viewModel.toggleStream() }
 
+            Spacer(modifier = Modifier.height(12.dp))
+            RecordingControls(isRecording, recordingFileName) { viewModel.toggleRecording() }
+
             if (isStreaming && !status.contains("SYNC")) {
                 TextButton(onClick = { viewModel.simulateError() }) {
                     Text("SIMULAR QUEDA DE CONEXÃO", color = Color.Gray, fontSize = 10.sp)
@@ -306,6 +383,31 @@ fun MainScreen(
             } else {
                 Spacer(modifier = Modifier.height(16.dp))
             }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Repeat, contentDescription = null, tint = if (autoDjEnabled) MaterialTheme.colorScheme.primary else Color.Gray)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("AUTO-DJ & VINHETAS", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("Toca vinhetas aleatórias e avança a playlist", color = Color.Gray, fontSize = 10.sp)
+                        }
+                    }
+                    Switch(checked = autoDjEnabled, onCheckedChange = { viewModel.toggleAutoDj() })
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             VignettesPanel(
                 vignettes = vignettes,
@@ -348,13 +450,16 @@ fun MainScreen(
                 AdBanner(AdManager.BANNER_ID)
             }
         }
+      }
     }
 }
 
 @Composable
 fun AdBanner(adUnitId: String) {
     AndroidView(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp),
         factory = { context ->
             AdView(context).apply {
                 setAdSize(AdSize.BANNER)
@@ -665,6 +770,12 @@ fun MusicPlayerSection(
     onPrevious: () -> Unit,
     onClear: () -> Unit
 ) {
+    var isExpanded by remember { mutableStateOf(false) }
+
+    val playingIndex = playlist.indexOfFirst { uri ->
+        uri != null && (viewModel.getFileName(uri) == currentSongTitle || uri.lastPathSegment == currentSongTitle)
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E))
@@ -675,13 +786,18 @@ fun MusicPlayerSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Programação (5 Slots)", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isPlaying) "Tocando Agora" else "Programação (10 Slots)",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
                 TextButton(onClick = onClear) {
                     Text("Limpar", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
             }
             
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -709,12 +825,21 @@ fun MusicPlayerSection(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             
+            val tracksToShow = when {
+                isPlaying -> {
+                    val idx = if (playingIndex != -1) playingIndex else 0
+                    listOf(idx)
+                }
+                isExpanded -> (0 until 10).toList()
+                else -> listOf(0)
+            }
+
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (i in 0 until 5) {
+                for (i in tracksToShow) {
                     val uri = playlist.getOrNull(i)
-                    val isCurrent = uri != null && uri.lastPathSegment == currentSongTitle
+                    val isCurrent = (i == playingIndex) || (uri != null && uri.lastPathSegment == currentSongTitle)
                     
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -724,17 +849,17 @@ fun MusicPlayerSection(
                         shape = MaterialTheme.shapes.small
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "${i + 1}.",
                                 color = Color.Gray,
                                 fontSize = 12.sp,
-                                modifier = Modifier.width(20.dp)
+                                modifier = Modifier.width(24.dp)
                             )
 
-                            val displayText = if (isCurrent && showTimeRemaining) {
+                            val displayText = if (isCurrent && showTimeRemaining && isPlaying) {
                                 val remaining = (musicDuration - musicPosition).coerceAtLeast(0L)
                                 val minutes = (remaining / 1000) / 60
                                 val seconds = (remaining / 1000) % 60
@@ -742,7 +867,7 @@ fun MusicPlayerSection(
                             } else {
                                 (if (isCurrent) "▶ " else "") + if (uri != null) {
                                     viewModel.getFileName(uri)
-                                } else "Vazio"
+                                } else "Faixa ${i + 1} Vazia"
                             }
 
                             Text(
@@ -766,6 +891,240 @@ fun MusicPlayerSection(
                         }
                     }
                 }
+
+                if (!isPlaying) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    TextButton(
+                        onClick = { isExpanded = !isExpanded },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (isExpanded) "▲ Recolher lista" else "▼ Ver todas as 10 faixas",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RecordingControls(isRecording: Boolean, fileName: String?, onToggle: () -> Unit) {
+    val buttonColor = if (isRecording) Color(0xFFC62828) else Color(0xFF37474F)
+    val buttonText = if (isRecording) "PARAR GRAVAÇÃO" else "GRAVAR SESSÃO (WAV)"
+
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Button(
+            onClick = onToggle,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = buttonColor),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.FiberManualRecord,
+                    contentDescription = null,
+                    tint = if (isRecording) Color.White else Color.Red
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = buttonText, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+        if (isRecording && fileName != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = "Salvando: $fileName", color = Color.Green, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+fun WhatsNewDialog(onDismiss: (Boolean) -> Unit) {
+    var dontShowAgain by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = { },
+        containerColor = Color(0xFF1E1E1E),
+        title = {
+            Text(
+                text = "🚀 Novidades da Versão 2.2.5",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Confira as melhorias e novos recursos que preparamos para você:",
+                    color = Color.LightGray,
+                    fontSize = 13.sp
+                )
+
+                WhatsNewItem(
+                    title = "🎙️ Gravador de Sessões ao Vivo",
+                    description = "Grave suas transmissões (voz, músicas e vinhetas) diretamente em formato WAV na pasta Music do seu celular."
+                )
+
+                WhatsNewItem(
+                    title = "🎛️ Equalizador Gráfico",
+                    description = "Ajuste fino de Graves, Médios e Agudos para uma qualidade de som profissional."
+                )
+
+                WhatsNewItem(
+                    title = "📻 Auto-DJ & Vinhetas Automáticas",
+                    description = "Disparo inteligente de vinhetas aleatórias e avanço automático na programação."
+                )
+
+                WhatsNewItem(
+                    title = "📋 Programação Expandida (10 Faixas)",
+                    description = "Agora com até 10 faixas. Visual limpo com expansão de lista e foco automático no player."
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    Checkbox(
+                        checked = dontShowAgain,
+                        onCheckedChange = { dontShowAgain = it },
+                        colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Não ver mais informativo nesta versão",
+                        color = Color.Gray,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onDismiss(dontShowAgain) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("ENTENDIDO", fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+@Composable
+fun WhatsNewItem(title: String, description: String) {
+    Column {
+        Text(text = title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(text = description, color = Color.Gray, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun AutoDjFullscreenScreen(
+    viewModel: MainViewModel,
+    currentSongTitle: String?,
+    isPlaying: Boolean,
+    playlist: List<android.net.Uri?>,
+    musicPosition: Long,
+    musicDuration: Long,
+    showTimeRemaining: Boolean,
+    onAddTrackAt: (Int) -> Unit,
+    onRemoveTrackAt: (Int) -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onClear: () -> Unit,
+    onDisableAutoDj: () -> Unit,
+    isBannersBlocked: Boolean,
+    paddingValues: PaddingValues
+) {
+    val testBannerId = "ca-app-pub-3940256099942544/6300978111"
+
+    Column(
+        modifier = Modifier
+            .padding(paddingValues)
+            .fillMaxSize()
+            .background(Color(0xFF121212))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (!isBannersBlocked) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                AdBanner(testBannerId)
+                AdBanner(testBannerId)
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Repeat, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("AUTO-DJ ATIVO", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+                TextButton(onClick = onDisableAutoDj) {
+                    Text("Desativar Auto-DJ", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            MusicPlayerSection(
+                viewModel = viewModel,
+                currentSongTitle = currentSongTitle,
+                isPlaying = isPlaying,
+                playlist = playlist,
+                musicPosition = musicPosition,
+                musicDuration = musicDuration,
+                showTimeRemaining = showTimeRemaining,
+                onAddTrackAt = onAddTrackAt,
+                onRemoveTrackAt = onRemoveTrackAt,
+                onTogglePlay = onTogglePlay,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onClear = onClear
+            )
+        }
+
+        if (!isBannersBlocked) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                AdBanner(testBannerId)
+                AdBanner(testBannerId)
+                AdBanner(testBannerId)
             }
         }
     }

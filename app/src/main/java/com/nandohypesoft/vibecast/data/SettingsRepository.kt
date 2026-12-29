@@ -3,6 +3,7 @@ package com.nandohypesoft.vibecast.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -24,6 +25,7 @@ class SettingsRepository(private val context: Context) {
         val LAST_INTERSTITIAL_TIME = longPreferencesKey("last_interstitial_time")
         val IS_ADMIN = booleanPreferencesKey("is_admin_access")
         val DEVICE_ID = stringPreferencesKey("device_unique_id")
+        val LAST_SEEN_WHATS_NEW_VERSION = intPreferencesKey("last_seen_whats_new_version")
     }
 
     val deviceIdFlow: Flow<String> = context.dataStore.data.map { preferences ->
@@ -72,6 +74,16 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAdminStatus(isAdmin: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[Keys.IS_ADMIN] = isAdmin
+        }
+    }
+
+    val lastSeenWhatsNewVersionFlow: Flow<Int> = context.dataStore.data.map { preferences ->
+        preferences[Keys.LAST_SEEN_WHATS_NEW_VERSION] ?: 0
+    }
+
+    suspend fun saveLastSeenWhatsNewVersion(version: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[Keys.LAST_SEEN_WHATS_NEW_VERSION] = version
         }
     }
 

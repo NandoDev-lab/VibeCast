@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nandohypesoft.vibecast.audio.AudioProcessor
 import com.nandohypesoft.vibecast.audio.AudioEffects
+import com.nandohypesoft.vibecast.audio.AudioRecorder
 import com.nandohypesoft.vibecast.data.SettingsRepository
 import com.nandohypesoft.vibecast.data.StreamConfig
 import com.nandohypesoft.vibecast.player.MusicPlayer
@@ -21,10 +22,28 @@ import kotlinx.coroutines.launch
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val audioProcessor = AudioProcessor()
     private val audioEffects = AudioEffects()
+    private val audioRecorder = AudioRecorder(application)
     private val musicPlayer = MusicPlayer(application)
     private val vignettePlayer = MusicPlayer(application)
     private val streamManager = StreamManager(application)
     private val repository = SettingsRepository(application)
+
+    val isRecording = MutableStateFlow(false)
+    val recordingFileName = MutableStateFlow<String?>(null)
+
+    fun toggleRecording() {
+        if (audioRecorder.isRecording) {
+            audioRecorder.stopRecording()
+            isRecording.value = false
+            recordingFileName.value = null
+        } else {
+            val name = audioRecorder.startRecording()
+            if (name != null) {
+                isRecording.value = true
+                recordingFileName.value = name
+            }
+        }
+    }
 
     private val _profiles = MutableStateFlow<List<StreamConfig>>(emptyList())
     val profiles: StateFlow<List<StreamConfig>> = _profiles.asStateFlow()
@@ -32,11 +51,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedProfile = MutableStateFlow<StreamConfig?>(null)
     val selectedProfile: StateFlow<StreamConfig?> = _selectedProfile.asStateFlow()
 
-    private val _playlist = MutableStateFlow<List<Uri?>>(List(5) { null })
+    private val _playlist = MutableStateFlow<List<Uri?>>(List(10) { null })
     val playlist: StateFlow<List<Uri?>> = _playlist.asStateFlow()
 
     private val _vignettes = MutableStateFlow<List<Uri?>>(List(5) { null })
     val vignettes: StateFlow<List<Uri?>> = _vignettes.asStateFlow()
+
+    private val _showWhatsNewDialog = MutableStateFlow(false)
+    val showWhatsNewDialog: StateFlow<Boolean> = _showWhatsNewDialog.asStateFlow()
+
+    private val currentVersionCode: Int = try {
+        val pInfo = application.packageManager.getPackageInfo(application.packageName, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pInfo.longVersionCode.toInt() else @Suppress("DEPRECATION") pInfo.versionCode
+    } catch (e: Exception) { 1 }
+
+    fun dismissWhatsNew(dontShowAgain: Boolean) {
+        _showWhatsNewDialog.value = false
+        if (dontShowAgain) {
+            viewModelScope.launch {
+                repository.saveLastSeenWhatsNewVersion(currentVersionCode)
+            }
+        }
+    }
 
     private val _adFreeExpiration = repository.adFreeExpirationFlow
     private val _lastInterstitialTime = repository.lastInterstitialTimeFlow
@@ -106,6 +142,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _gateEnabled = MutableStateFlow(false)
     val gateEnabled: StateFlow<Boolean> = _gateEnabled
 
+    private val _eqEnabled = MutableStateFlow(false)
+    val eqEnabled: StateFlow<Boolean> = _eqEnabled
+    private val _bassGain = MutableStateFlow(1.0f)
+    val bassGain: StateFlow<Float> = _bassGain
+    private val _midGain = MutableStateFlow(1.0f)
+    val midGain: StateFlow<Float> = _midGain
+    private val _trebleGain = MutableStateFlow(1.0f)
+    val trebleGain: StateFlow<Float> = _trebleGain
+
+    private val _autoDjEnabled = MutableStateFlow(false)
+    val autoDjEnabled: StateFlow<Boolean> = _autoDjEnabled
+
     private val _reconnectCountdown = MutableStateFlow(0)
     val reconnectCountdown: StateFlow<Int> = _reconnectCountdown.asStateFlow()
 
@@ -130,8 +178,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
+            val lastSeen = repository.lastSeenWhatsNewVersionFlow.first()
+            if (lastSeen < currentVersionCode) {
+                _showWhatsNewDialog.value = true
+            }
+        }
+
+        musicPlayer.onTrackEnded = {
+            if (_autoDjEnabled.value) {
+                val validVignettes = _vignettes.value.mapIndexedNotNull { index, uri -> if (uri != null) index else null }
+                if (validVignettes.isNotEmpty()) {
+                    val randomIndex = validVignettes.random()
+                    playVignette(randomIndex)
+                }
+                musicPlayer.next()
+            }
+        }
+
+        viewModelScope.launch {
             repository.playlistFlow.first().let { uris ->
-                val uriList = uris.map { if (it.isNotBlank()) Uri.parse(it) else null }
+                val uriList = List(10) { i -> uris.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) } }
                 _playlist.value = uriList
                 val activeUris = uriList.filterNotNull()
                 val titles = activeUris.map { getFileName(it) }
@@ -288,6 +354,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (isStreaming.value) {
                     streamManager.writeAudio(mixedBuffer, actualRead)
                 }
+                if (audioRecorder.isRecording) {
+                    audioRecorder.writeData(mixedBuffer, actualRead)
+                }
             }
             
             audioProcessor.stopCapture()
@@ -373,7 +442,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun playMusic(uris: List<Uri>) {
         uris.forEach { persistUriPermission(it) }
-        val newPlaylist = List(5) { i -> uris.getOrNull(i) }
+        val newPlaylist = List(10) { i -> uris.getOrNull(i) }
         _playlist.value = newPlaylist
         val titles = newPlaylist.filterNotNull().map { getFileName(it) }
         musicPlayer.setPlaylist(newPlaylist.filterNotNull(), titles)
@@ -408,8 +477,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setTrackAt(index: Int, uri: Uri) {
         persistUriPermission(uri)
         val current = _playlist.value.toMutableList()
-        while (current.size < 5) current.add(null)
-        if (index in 0 until 5) {
+        while (current.size < 10) current.add(null)
+        if (index in 0 until 10) {
             current[index] = uri
             _playlist.value = current
             val activeUris = current.filterNotNull()
@@ -432,7 +501,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearPlaylist() {
-        _playlist.value = List(5) { null }
+        _playlist.value = List(10) { null }
         musicPlayer.setPlaylist(emptyList(), emptyList())
         savePlaylist()
     }
@@ -491,6 +560,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         audioEffects.gateEnabled = _gateEnabled.value
     }
 
+    fun toggleEq() {
+        _eqEnabled.value = !_eqEnabled.value
+        audioEffects.eqEnabled = _eqEnabled.value
+    }
+
+    fun toggleAutoDj() {
+        _autoDjEnabled.value = !_autoDjEnabled.value
+    }
+
+    fun setBassGain(gain: Float) {
+        _bassGain.value = gain
+        audioEffects.bassGain = gain
+    }
+
+    fun setMidGain(gain: Float) {
+        _midGain.value = gain
+        audioEffects.midGain = gain
+    }
+
+    fun setTrebleGain(gain: Float) {
+        _trebleGain.value = gain
+        audioEffects.trebleGain = gain
+    }
+
     fun login(password: String): Boolean {
         if (password == "vibecast@admin") {
             viewModelScope.launch {
@@ -530,5 +623,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         vignettePlayer.release()
         audioProcessor.stopCapture()
         streamManager.stopStream()
+        audioRecorder.stopRecording()
     }
 }

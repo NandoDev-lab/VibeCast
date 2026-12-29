@@ -43,6 +43,8 @@ class MusicPlayer(context: Context) {
     val pcmQueue = pcmOutProcessor.pcmQueue
     val vuMeter = pcmOutProcessor.vuMeter
 
+    var onTrackEnded: (() -> Unit)? = null
+
     init {
         scope.launch {
             while (true) {
@@ -61,6 +63,12 @@ class MusicPlayer(context: Context) {
 
             override fun onIsPlayingChanged(isPlayingNow: Boolean) {
                 isPlaying.value = isPlayingNow
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    onTrackEnded?.invoke()
+                }
             }
         })
     }
