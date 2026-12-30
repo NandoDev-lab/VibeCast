@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,9 +26,9 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
     var rewardMinutes by remember { mutableIntStateOf(0) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    val isAdReady = AdManager.isAdReady
-    val deviceId by viewModel.deviceId.collectAsState()
+    val isRewardedReady = AdManager.isRewardedReady
     val isAdmin by viewModel.isAdmin.collectAsState()
+    val streak by viewModel.streak.collectAsState()
 
     val m0 by viewModel.mission0Completion.collectAsState()
     val m1 by viewModel.mission1Completion.collectAsState()
@@ -54,19 +53,19 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
     val highestCompleted = completedList.lastIndexOf(true)
 
     fun isEnabled(index: Int): Boolean {
-        if (completedList[index]) return false // Já feita hoje
-        if (highestCompleted == -1) return true // Nenhuma feita hoje, todas liberadas
+        if (completedList[index]) return false
+        if (highestCompleted == -1) return true
         val target = highestCompleted - 1
         return index == target && !completedList[target]
     }
 
-    // Tenta carregar o anúncio e monitora falhas
-    LaunchedEffect(isAdReady, isAdmin) {
-        if (!isAdReady && !isAdmin) {
-            AdManager.loadInterstitial(context)
-            while (!AdManager.isAdReady) {
+    // Carrega Anúncios Recompensados (Rewarded Ads)
+    LaunchedEffect(isRewardedReady, isAdmin) {
+        if (!isRewardedReady && !isAdmin) {
+            AdManager.loadRewarded(context)
+            while (!AdManager.isRewardedReady) {
                 delay(5000)
-                AdManager.loadInterstitial(context)
+                AdManager.loadRewarded(context)
             }
         }
     }
@@ -116,12 +115,22 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
                 color = Color.White
             )
             Text(
-                text = "Complete as missões para acumular tempo livre (reseta após 00:00).",
+                text = "Assista anúncios recompensados e acumule tempo livre (reseta após 00:00).",
                 fontSize = 13.sp,
                 color = Color.Gray,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(vertical = 4.dp)
             )
+
+            if (streak > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "🔥 Sequência Diária: $streak ${if (streak > 1) "dias" else "dia"} (+15min de bônus por dia!)",
+                    fontSize = 12.sp,
+                    color = Color(0xFFFF9800),
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -207,22 +216,33 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            val buttonText = if (!isAdReady) "CARREGANDO ANÚNCIO..." else "ASSISTIR PRÓXIMO ANÚNCIO (${adsWatched + 1}/$selectedMissionAds)"
+            val buttonText = if (!isRewardedReady) "CARREGANDO ANÚNCIO..." else "ASSISTIR ANÚNCIO RECOMPENSADO (${adsWatched + 1}/$selectedMissionAds)"
 
             Button(
                 onClick = {
                     val activity = context as? android.app.Activity
                     if (activity != null) {
-                        AdManager.showInterstitial(activity) {
-                            adsWatched++
-                            if (adsWatched >= selectedMissionAds) {
-                                viewModel.completeMission(selectedMissionIndex, rewardMinutes)
-                                onComplete()
+                        AdManager.showRewarded(
+                            activity = activity,
+                            onUserEarnedReward = {
+                                adsWatched++
+                            },
+                            onAdDismissed = {
+                                if (adsWatched >= selectedMissionAds) {
+                                    viewModel.completeMission(selectedMissionIndex, rewardMinutes)
+                                    onComplete()
+                                }
                             }
+                        )
+                    } else {
+                        adsWatched++
+                        if (adsWatched >= selectedMissionAds) {
+                            viewModel.completeMission(selectedMissionIndex, rewardMinutes)
+                            onComplete()
                         }
                     }
                 },
-                enabled = isAdReady,
+                enabled = isRewardedReady,
                 modifier = Modifier.fillMaxWidth().height(64.dp)
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)

@@ -12,19 +12,29 @@ import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 
 object AdManager {
     private var interstitialAd: InterstitialAd? = null
     var isAdReady by mutableStateOf(false)
         private set
 
+    // Rewarded Ad states
+    private var rewardedAd: RewardedAd? = null
+    var isRewardedReady by mutableStateOf(false)
+        private set
+
     private const val TAG = "AdManager"
     private var isLoading = false
-    
-    // Novos IDs Reais do VibeCast (Teste de Lances a cada 30 dias)
+    private var isRewardedLoading = false
+
+    // IDs Reais do VibeCast (Teste de Lances a cada 30 dias)
     private const val INTERSTITIAL_ID_1 = "ca-app-pub-7917358217182228/2413898854"
     private const val INTERSTITIAL_ID_2 = "ca-app-pub-7917358217182228/3156134883"
     const val BANNER_ID = "ca-app-pub-7917358217182228/3386921059"
+    // ID de Recompensado (Test ID do Google, pode ser substituído por ID de produção)
+    const val REWARDED_ID = "ca-app-pub-3940256099942544/5224354917"
 
     private const val PREF_NAME = "vibecast_ad_prefs"
     private const val KEY_CYCLE_START_TIME = "interstitial_cycle_start_time"
@@ -46,7 +56,6 @@ object AdManager {
         val useFirst = (cycleIndex % 2 == 0)
 
         val activeId = if (useFirst) INTERSTITIAL_ID_1 else INTERSTITIAL_ID_2
-        Log.d(TAG, "30-day cycle index: $cycleIndex, Using Interstitial ID: ${if (useFirst) "1 (2413898854)" else "2 (3156134883)"}")
         return activeId
     }
 
@@ -57,21 +66,17 @@ object AdManager {
         }
         
         val currentInterstitialId = getActiveInterstitialId(context)
-
-        Log.d(TAG, "Loading interstitial ad from ID: $currentInterstitialId")
         isLoading = true
         isAdReady = false
         val adRequest = AdRequest.Builder().build()
         InterstitialAd.load(context, currentInterstitialId, adRequest, object : InterstitialAdLoadCallback() {
             override fun onAdFailedToLoad(adError: LoadAdError) {
-                Log.d(TAG, "Ad failed to load: ${adError.message}")
                 interstitialAd = null
                 isAdReady = false
                 isLoading = false
             }
 
             override fun onAdLoaded(ad: InterstitialAd) {
-                Log.d(TAG, "Ad was loaded successfully.")
                 interstitialAd = ad
                 isAdReady = true
                 isLoading = false
@@ -83,7 +88,6 @@ object AdManager {
         if (interstitialAd != null) {
             interstitialAd?.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() {
-                    Log.d(TAG, "Ad was dismissed.")
                     interstitialAd = null
                     isAdReady = false
                     loadInterstitial(activity)
@@ -91,7 +95,6 @@ object AdManager {
                 }
 
                 override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                    Log.d(TAG, "Ad failed to show: ${adError.message}")
                     interstitialAd = null
                     isAdReady = false
                     loadInterstitial(activity)
@@ -100,9 +103,63 @@ object AdManager {
             }
             interstitialAd?.show(activity)
         } else {
-            Log.d(TAG, "The interstitial ad wasn't ready yet.")
             isAdReady = false
             loadInterstitial(activity)
+            onAdDismissed()
+        }
+    }
+
+    // --- REWARDED ADS ---
+    fun loadRewarded(context: Context) {
+        if (isRewardedLoading || (rewardedAd != null)) {
+            if (rewardedAd != null) isRewardedReady = true
+            return
+        }
+
+        isRewardedLoading = true
+        isRewardedReady = false
+        val adRequest = AdRequest.Builder().build()
+        RewardedAd.load(context, REWARDED_ID, adRequest, object : RewardedAdLoadCallback() {
+            override fun onAdFailedToLoad(adError: LoadAdError) {
+                rewardedAd = null
+                isRewardedReady = false
+                isRewardedLoading = false
+                Log.d(TAG, "Rewarded ad failed to load: ${adError.message}")
+            }
+
+            override fun onAdLoaded(ad: RewardedAd) {
+                rewardedAd = ad
+                isRewardedReady = true
+                isRewardedLoading = false
+                Log.d(TAG, "Rewarded ad loaded successfully.")
+            }
+        })
+    }
+
+    fun showRewarded(activity: Activity, onUserEarnedReward: () -> Unit, onAdDismissed: () -> Unit) {
+        if (rewardedAd != null) {
+            rewardedAd?.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() {
+                    rewardedAd = null
+                    isRewardedReady = false
+                    loadRewarded(activity)
+                    onAdDismissed()
+                }
+
+                override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+                    rewardedAd = null
+                    isRewardedReady = false
+                    loadRewarded(activity)
+                    onAdDismissed()
+                }
+            }
+            rewardedAd?.show(activity) { rewardItem ->
+                Log.d(TAG, "User earned reward: ${rewardItem.amount} ${rewardItem.type}")
+                onUserEarnedReward()
+            }
+        } else {
+            isRewardedReady = false
+            loadRewarded(activity)
             onAdDismissed()
         }
     }

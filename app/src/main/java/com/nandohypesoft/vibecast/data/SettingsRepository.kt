@@ -30,6 +30,8 @@ class SettingsRepository(private val context: Context) {
         val MISSION_COMPLETION_1 = longPreferencesKey("mission_completion_1")
         val MISSION_COMPLETION_2 = longPreferencesKey("mission_completion_2")
         val MISSION_COMPLETION_3 = longPreferencesKey("mission_completion_3")
+        val MISSION_STREAK = intPreferencesKey("mission_streak_count")
+        val MISSION_LAST_DATE = longPreferencesKey("mission_last_completion_date")
     }
 
     val deviceIdFlow: Flow<String> = context.dataStore.data.map { preferences ->
@@ -101,6 +103,44 @@ class SettingsRepository(private val context: Context) {
             else -> return
         }
         context.dataStore.edit { prefs -> prefs[key] = time }
+        updateStreak()
+    }
+
+    val streakFlow: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[Keys.MISSION_STREAK] ?: 0
+    }
+
+    private suspend fun updateStreak() {
+        context.dataStore.edit { prefs ->
+            val lastDate = prefs[Keys.MISSION_LAST_DATE] ?: 0L
+            val currentStreak = prefs[Keys.MISSION_STREAK] ?: 0
+
+            val calToday = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            val todayMidnight = calToday.timeInMillis
+
+            val calLast = java.util.Calendar.getInstance().apply {
+                timeInMillis = lastDate
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            val lastMidnight = calLast.timeInMillis
+
+            val diffDays = ((todayMidnight - lastMidnight) / (1000 * 60 * 60 * 24)).toInt()
+
+            when (diffDays) {
+                0 -> { }
+                1 -> { prefs[Keys.MISSION_STREAK] = currentStreak + 1 }
+                else -> { prefs[Keys.MISSION_STREAK] = maxOf(1, currentStreak + 1) } // Se for primeira vez ou reinício
+            }
+            prefs[Keys.MISSION_LAST_DATE] = System.currentTimeMillis()
+        }
     }
 
     val lastSeenWhatsNewVersionFlow: Flow<Int> = context.dataStore.data.map { preferences ->

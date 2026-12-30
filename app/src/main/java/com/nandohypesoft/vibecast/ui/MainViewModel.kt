@@ -82,6 +82,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val mission1Completion = repository.getMissionCompletionFlow(1).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
     val mission2Completion = repository.getMissionCompletionFlow(2).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
     val mission3Completion = repository.getMissionCompletionFlow(3).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
+    val streak = repository.streakFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     val deviceId = repository.deviceIdFlow.stateIn(viewModelScope, SharingStarted.Eagerly, "...")
 
     val isAdmin = _isAdmin.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -605,7 +606,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             repository.setMissionCompletionTime(index, now)
-            addAdFreeMinutes(rewardMinutes)
+            val currentStreak = repository.streakFlow.first()
+            val bonusMinutes = if (currentStreak >= 2) (currentStreak - 1) * 15 else 0
+            val totalMinutes = rewardMinutes + bonusMinutes
+            addAdFreeMinutes(totalMinutes)
         }
     }
 

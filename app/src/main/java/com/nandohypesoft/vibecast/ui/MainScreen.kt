@@ -61,22 +61,8 @@ fun MainScreen(
         }
     }
 
-    // Lógica para exibir anúncio intersticial a cada 60 min se não estiver bloqueado
     if (showWhatsNew) {
         WhatsNewDialog(onDismiss = { dontShowAgain -> viewModel.dismissWhatsNew(dontShowAgain) })
-    }
-
-    if (shouldShowAd && !isInterstitialsBlocked) {
-        LaunchedEffect(Unit) {
-            val activity = context as? android.app.Activity
-            if (activity != null) {
-                AdManager.showInterstitial(activity) {
-                    viewModel.markInterstitialShown()
-                }
-            } else {
-                viewModel.markInterstitialShown()
-            }
-        }
     }
     val countdown by viewModel.reconnectCountdown.collectAsState()
     val micVuMeter by viewModel.micVuMeter.collectAsState()
