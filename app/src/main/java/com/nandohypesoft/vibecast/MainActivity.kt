@@ -21,16 +21,28 @@ import com.nandohypesoft.vibecast.ui.SettingsScreen
 import com.nandohypesoft.vibecast.ui.MissionScreen
 import com.nandohypesoft.vibecast.ui.LoginScreen
 import com.nandohypesoft.vibecast.ui.SplashScreen
+import com.nandohypesoft.vibecast.ui.AdManager
 import com.nandohypesoft.vibecast.ui.theme.VibeCastTheme
 import com.google.android.gms.ads.MobileAds
 
 class MainActivity : ComponentActivity() {
+    private fun showInterstitialIfNeeded(viewModel: MainViewModel, onNavigate: () -> Unit) {
+        if (AdManager.isAdReady && !viewModel.isAdmin.value) {
+            AdManager.showInterstitial(this) {
+                onNavigate()
+            }
+        } else {
+            onNavigate()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         
-        // Inicializar Mobile Ads SDK
+        // Inicializar Mobile Ads SDK e pré-carregar intersticial
         MobileAds.initialize(this) {}
+        AdManager.loadInterstitial(this)
         
         requestPermissions()
         
@@ -45,15 +57,17 @@ class MainActivity : ComponentActivity() {
                         composable("splash") {
                             SplashScreen(
                                 onTimeout = { 
-                                    // Verifica se o usuário é Pro ou tem tempo Ad-Free
-                                    val isAdFree = viewModel.isAdFree.value
-                                    if (isAdFree) {
-                                        navController.navigate("main") {
-                                            popUpTo("splash") { inclusive = true }
-                                        }
-                                    } else {
-                                        navController.navigate("mission") {
-                                            popUpTo("splash") { inclusive = true }
+                                    showInterstitialIfNeeded(viewModel) {
+                                        // Verifica se o usuário é Pro ou tem tempo Ad-Free
+                                        val isAdFree = viewModel.isAdFree.value
+                                        if (isAdFree) {
+                                            navController.navigate("main") {
+                                                popUpTo("splash") { inclusive = true }
+                                            }
+                                        } else {
+                                            navController.navigate("mission") {
+                                                popUpTo("splash") { inclusive = true }
+                                            }
                                         }
                                     }
                                 }
@@ -70,8 +84,10 @@ class MainActivity : ComponentActivity() {
                             MissionScreen(
                                 viewModel = viewModel,
                                 onComplete = { 
-                                    navController.navigate("main") {
-                                        popUpTo("mission") { inclusive = true }
+                                    showInterstitialIfNeeded(viewModel) {
+                                        navController.navigate("main") {
+                                            popUpTo("mission") { inclusive = true }
+                                        }
                                     }
                                 }
                             )
