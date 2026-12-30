@@ -419,30 +419,56 @@ fun MainScreen(
 
 @Composable
 fun AdBanner(adUnitId: String) {
-    AndroidView(
+    var isLoaded by remember { mutableStateOf(false) }
+    var adStatus by remember { mutableStateOf("sem banner carregado") }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp),
-        factory = { context ->
-            AdView(context).apply {
-                setAdSize(AdSize.BANNER)
-                this.adUnitId = adUnitId
-                setAdListener(object : com.google.android.gms.ads.AdListener() {
-                    override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
-                        android.util.Log.d("AdBanner", "Banner failed to load: ${error.message}. Retrying in 5s...")
-                        postDelayed({
-                            try {
-                                loadAd(com.google.android.gms.ads.AdRequest.Builder().build())
-                            } catch (e: Exception) {
-                                // Ignore
-                            }
-                        }, 5000L)
-                    }
-                })
-                loadAd(com.google.android.gms.ads.AdRequest.Builder().build())
-            }
+            .height(50.dp)
+            .background(Color.DarkGray.copy(alpha = 0.6f), MaterialTheme.shapes.small),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!isLoaded) {
+            Text(
+                text = adStatus,
+                color = Color.Yellow,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
-    )
+
+        AndroidView(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            factory = { context ->
+                AdView(context).apply {
+                    setAdSize(AdSize.BANNER)
+                    this.adUnitId = adUnitId
+                    setAdListener(object : com.google.android.gms.ads.AdListener() {
+                        override fun onAdLoaded() {
+                            isLoaded = true
+                        }
+
+                        override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
+                            isLoaded = false
+                            adStatus = "Tentando carregar banners"
+                            android.util.Log.d("AdBanner", "Banner failed to load: ${error.message}. Retrying in 5s...")
+                            postDelayed({
+                                try {
+                                    loadAd(com.google.android.gms.ads.AdRequest.Builder().build())
+                                } catch (e: Exception) {
+                                    // Ignore
+                                }
+                            }, 5000L)
+                        }
+                    })
+                    loadAd(com.google.android.gms.ads.AdRequest.Builder().build())
+                }
+            }
+        )
+    }
 }
 
 @Composable
