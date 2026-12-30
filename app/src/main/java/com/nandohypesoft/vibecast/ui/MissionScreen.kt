@@ -50,13 +50,19 @@ fun MissionScreen(viewModel: MainViewModel, onComplete: () -> Unit) {
     val isDone3 = m3 >= todayStart
 
     val completedList = listOf(isDone0, isDone1, isDone2, isDone3)
-    val highestCompleted = completedList.lastIndexOf(true)
 
     fun isEnabled(index: Int): Boolean {
         if (completedList[index]) return false
-        if (highestCompleted == -1) return true
-        val target = highestCompleted - 1
-        return index == target && !completedList[target]
+
+        if (index == 0) {
+            return true
+        }
+
+        val higherCompleted = listOf(isDone1, isDone2, isDone3).mapIndexed { idx, done -> if (done) idx + 1 else -1 }.maxOrNull() ?: -1
+        if (higherCompleted == -1) return true
+
+        val target = higherCompleted
+        return index == target - 1 && !completedList[target - 1]
     }
 
     // Carrega Anúncios Recompensados (Rewarded Ads)
