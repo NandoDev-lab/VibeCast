@@ -410,6 +410,18 @@ fun AdBanner(adUnitId: String) {
             AdView(context).apply {
                 setAdSize(AdSize.BANNER)
                 this.adUnitId = adUnitId
+                setAdListener(object : com.google.android.gms.ads.AdListener() {
+                    override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
+                        android.util.Log.d("AdBanner", "Banner failed to load: ${error.message}. Retrying in 5s...")
+                        postDelayed({
+                            try {
+                                loadAd(com.google.android.gms.ads.AdRequest.Builder().build())
+                            } catch (e: Exception) {
+                                // Ignore
+                            }
+                        }, 5000L)
+                    }
+                })
                 loadAd(com.google.android.gms.ads.AdRequest.Builder().build())
             }
         }
