@@ -91,17 +91,15 @@ class MainActivity : ComponentActivity() {
                         composable("splash") {
                             SplashScreen(
                                 onTimeout = { 
-                                    showInterstitialIfNeeded(viewModel) {
-                                        // Verifica se o usuário é Pro ou tem tempo Ad-Free
-                                        val isAdFree = viewModel.isAdFree.value
-                                        if (isAdFree) {
-                                            navController.navigate("main") {
-                                                popUpTo("splash") { inclusive = true }
-                                            }
-                                        } else {
-                                            navController.navigate("mission") {
-                                                popUpTo("splash") { inclusive = true }
-                                            }
+                                    // Verifica se o usuário é Pro ou tem tempo Ad-Free
+                                    val isAdFree = viewModel.isAdFree.value
+                                    if (isAdFree) {
+                                        navController.navigate("main") {
+                                            popUpTo("splash") { inclusive = true }
+                                        }
+                                    } else {
+                                        navController.navigate("mission") {
+                                            popUpTo("splash") { inclusive = true }
                                         }
                                     }
                                 }
