@@ -77,7 +77,11 @@ class MainActivity : ComponentActivity() {
                             MainScreen(
                                 viewModel = viewModel,
                                 onNavigateToSettings = { navController.navigate("settings") },
-                                onNavigateToLogin = { navController.navigate("mission") }
+                                onNavigateToLogin = { 
+                                    showInterstitialIfNeeded(viewModel) {
+                                        navController.navigate("mission")
+                                    }
+                                }
                             )
                         }
                         composable("mission") {
