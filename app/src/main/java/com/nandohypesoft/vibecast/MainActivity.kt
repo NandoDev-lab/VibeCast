@@ -27,11 +27,14 @@ import com.google.android.gms.ads.MobileAds
 
 class MainActivity : ComponentActivity() {
     private fun showInterstitialIfNeeded(viewModel: MainViewModel, onNavigate: () -> Unit) {
+        android.util.Log.d("AdTest", "showInterstitialIfNeeded called. isAdReady=${AdManager.isAdReady}, isAdmin=${viewModel.isAdmin.value}")
         if (AdManager.isAdReady && !viewModel.isAdmin.value) {
+            android.util.Log.d("AdTest", "Showing interstitial ad...")
             AdManager.showInterstitial(this) {
                 onNavigate()
             }
         } else {
+            android.util.Log.d("AdTest", "Skipping interstitial ad (isAdReady=${AdManager.isAdReady}, isAdmin=${viewModel.isAdmin.value})")
             onNavigate()
         }
     }

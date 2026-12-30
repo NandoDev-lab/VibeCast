@@ -51,6 +51,7 @@ fun MainScreen(
     val shouldShowAd by viewModel.shouldShowInterstitial.collectAsState()
     val status by viewModel.status.collectAsState()
     val showWhatsNew by viewModel.showWhatsNewDialog.collectAsState()
+    val isAdmin by viewModel.isAdmin.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     val isAdReady = AdManager.isAdReady
 
@@ -131,7 +132,15 @@ fun MainScreen(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             if (selectedProfile != null && selectedProfile!!.name.isNotBlank()) {
-                                Text(text = selectedProfile!!.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(text = selectedProfile!!.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    if (isAdmin) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Surface(color = Color.Yellow, shape = MaterialTheme.shapes.extraSmall) {
+                                            Text(text = "ADMIN", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = "Sua Rádio tocando e você no comando",
                                     fontSize = 10.sp,
@@ -139,7 +148,15 @@ fun MainScreen(
                                     color = MaterialTheme.colorScheme.secondary
                                 )
                             } else {
-                                Text(text = "VibeCast Studio", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(text = "VibeCast Studio", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    if (isAdmin) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Surface(color = Color.Yellow, shape = MaterialTheme.shapes.extraSmall) {
+                                            Text(text = "ADMIN", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = "Sua Rádio tocando e você no comando",
                                     fontSize = 10.sp,
