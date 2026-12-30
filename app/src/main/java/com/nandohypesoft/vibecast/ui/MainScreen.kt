@@ -1049,8 +1049,8 @@ fun AutoDjFullscreenScreen(
     paddingValues: PaddingValues
 ) {
     val realBanner1 = AdManager.BANNER_ID
-    val realBanner2 = "ca-app-pub-7917358217182228/2413898854"
-    val realBanner3 = "ca-app-pub-7917358217182228/3156134883"
+    val realBanner2 = AdManager.BANNER_ID
+    val realBanner3 = AdManager.BANNER_ID
 
     Column(
         modifier = Modifier

@@ -29,10 +29,10 @@ object AdManager {
     private var isLoading = false
     private var isRewardedLoading = false
 
-    // IDs de Teste do Google para Intersticial (100% preenchimento)
+    // IDs de Teste do Google para Intersticial e Banner (100% preenchimento para testes)
     private const val INTERSTITIAL_ID_1 = "ca-app-pub-3940256099942544/1033173712"
     private const val INTERSTITIAL_ID_2 = "ca-app-pub-3940256099942544/1033173712"
-    const val BANNER_ID = "ca-app-pub-7917358217182228/3386921059"
+    const val BANNER_ID = "ca-app-pub-3940256099942544/6300978111"
     // ID de Recompensado (Test ID do Google, pode ser substituído por ID de produção)
     const val REWARDED_ID = "ca-app-pub-3940256099942544/5224354917"
 
