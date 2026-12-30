@@ -37,17 +37,36 @@ class MainActivity : ComponentActivity() {
                 onNavigate()
             }
         } else {
-            android.widget.Toast.makeText(this, "Carregando anúncio...", android.widget.Toast.LENGTH_SHORT).show()
+            val progressDialog = android.app.AlertDialog.Builder(this)
+                .setView(android.widget.ProgressBar(this).apply { 
+                    setPadding(32, 32, 32, 32) 
+                })
+                .setTitle("Carregando anúncio...")
+                .setCancelable(false)
+                .create()
+            progressDialog.show()
+
             AdManager.loadInterstitial(this)
-            android.os.Handler(mainLooper).postDelayed({
-                if (AdManager.isAdReady) {
-                    AdManager.showInterstitial(this) {
+
+            val handler = android.os.Handler(mainLooper)
+            val startTime = System.currentTimeMillis()
+
+            val checkRunnable = object : Runnable {
+                override fun run() {
+                    if (AdManager.isAdReady) {
+                        try { progressDialog.dismiss() } catch (e: Exception) {}
+                        AdManager.showInterstitial(this@MainActivity) {
+                            onNavigate()
+                        }
+                    } else if (System.currentTimeMillis() - startTime > 10000L) {
+                        try { progressDialog.dismiss() } catch (e: Exception) {}
                         onNavigate()
+                    } else {
+                        handler.postDelayed(this, 500)
                     }
-                } else {
-                    onNavigate()
                 }
-            }, 1500)
+            }
+            handler.post(checkRunnable)
         }
     }
 
